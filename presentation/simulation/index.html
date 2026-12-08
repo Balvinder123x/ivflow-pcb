@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IVFlow simulation</title>
+<meta name="claude:search" content="Interactive 3D simulation of IVFlow, a battery-powered IV drip monitor that clips onto a drip chamber. Drops fall through an LED beam onto four light sensors while a live oscilloscope shows the signal, the device screen shows drip rate, mL/h and time left, and scenario buttons trigger flow and battery alarms. Includes a guided demo, an x-ray view of the electronics, the detection pipeline, the power path and the pin map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: a product demo shown to examiners, calm and exact like a medical device brochure
+   IDEA   the device's own look: matte pearl white body, black glass face, OLED glow, green sensing light
+   PICTURE the live 3D device on its drip chamber, drops falling through the beam, with its live signal under it
+   COLOUR white page, graphite studio stage, pearl, OLED ice-blue, LED green for sensing, red only for alarms
+   TYPE   Manrope for titles and readouts, Inter for text
+   LAYOUT laptop: stage + signal left, device screen and controls right; phone: title, stage, signal, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1013);--ink:light-dark(#121519,#e8eaed);--mut:light-dark(#5a626c,#9aa2ac);--pan:light-dark(#f2f3f5,#171a1e);--line:light-dark(#dde1e6,#2a2e34);--go:light-dark(#0b7d41,#3ddc84);--bad:light-dark(#c8202c,#ff6b6b);--warn:light-dark(#9a5200,#f5a524);--stage:#121418}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,3.6vw,44px);text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:10px;text-wrap:balance}
+h3{font-size:17px;margin-bottom:4px}
+p{margin:0 0 10px}
+.mut{color:var(--mut)}
+.small{font-size:13px;color:var(--mut)}
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;padding:22px max(2vw,16px) 16px}
+.top p{max-width:64ch;margin:8px 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.b{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.b:hover{border-color:var(--mut)}
+.b:focus-visible,.sw input:focus-visible,select:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.b.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.b.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.b:active{transform:translateY(1px)}
+.sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);grid-template-areas:"stage side" "scope side";grid-template-rows:auto 1fr;gap:14px;padding:0 max(2vw,16px) 24px;align-items:start}
+.sim:fullscreen{background:var(--bg);padding:14px;overflow:auto;align-content:start}
+.stage{grid-area:stage;position:relative;height:clamp(420px,66vh,700px);border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 55% 28%,#2e333b,#121418 72%);color:#e8eaed;touch-action:none}
+.sim:fullscreen .stage{height:calc(100vh - 300px)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage.alarm::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 3px #ff4d4f,inset 0 0 70px rgba(255,60,60,.32);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.views{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;z-index:3;max-width:calc(100% - 24px)}
+.views button{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:rgba(18,20,24,.72);color:#e8eaed;font:600 14px Inter,sans-serif;cursor:pointer;backdrop-filter:blur(6px)}
+.views button.on{background:#e8eaed;color:#121418}
+.tags{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.tag{position:absolute;left:0;top:0;font:500 13px Inter,sans-serif;color:#e8eaed;white-space:nowrap;display:flex;align-items:center;gap:6px;will-change:transform}
+.tag i{width:7px;height:7px;border-radius:50%;background:#e8eaed;box-shadow:0 0 0 2px rgba(0,0,0,.5);flex:none}
+.tag span{background:rgba(14,16,19,.78);padding:2px 7px;border-radius:6px}
+.cap{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;display:none;gap:14px;align-items:center;background:rgba(14,16,19,.86);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;backdrop-filter:blur(8px)}
+.cap.show{display:flex}
+.cap p{margin:0;font-size:17px;line-height:1.45;flex:1}
+.cap .n{font:700 13px Manrope,sans-serif;color:#9aa2ac;white-space:nowrap}
+.cap button{min-height:40px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#e8eaed;font:600 14px Inter,sans-serif;cursor:pointer}
+.hint{position:absolute;right:12px;top:14px;z-index:3;font-size:13px;color:#9aa2ac}
+.nogl{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:#c9ced3}
+.scopebox{grid-area:scope;align-self:stretch;display:flex;flex-direction:column;background:#14171b;color:#e8eaed;border-radius:14px;padding:12px 14px 10px}
+.sh{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.sh h3{font-size:16px;margin:0}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#c9ced3}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg b{width:14px;height:3px;border-radius:2px;display:inline-block}
+.fig{position:relative;height:230px;flex:1 0 230px;max-height:420px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:absolute;pointer-events:none;background:rgba(14,16,19,.92);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:6px 8px;font-size:13px;line-height:1.4;display:none;white-space:nowrap;z-index:2}
+.side{grid-area:side;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--pan);border-radius:14px;padding:14px}
+.oled{background:#000;border-radius:10px;padding:10px;box-shadow:inset 0 0 0 1px #2a2e34}
+.oled canvas{width:100%;aspect-ratio:2/1;display:block;image-rendering:pixelated}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 12px;border-radius:999px;font:600 14px Inter,sans-serif;background:color-mix(in srgb,var(--go) 14%,transparent);color:var(--go)}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.chip.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.chip.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.chip.off{background:color-mix(in srgb,var(--mut) 16%,transparent);color:var(--mut)}
+.ro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:12px}
+.ro .k{font-size:13px;color:var(--mut)}
+.ro .v{font:800 26px/1.1 Manrope,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ro .v small{font:600 13px Inter,sans-serif;color:var(--mut);margin-left:4px}
+.lbl{font-size:13px;color:var(--mut);margin:0 0 6px}
+.scs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.scs .b{padding:0 10px;font-size:14px}
+.field{margin-top:12px}
+.field label{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+.field label output{font-weight:500;color:var(--mut);white-space:nowrap}
+input[type=range]{width:100%;height:30px;accent-color:var(--go);margin:2px 0 0}
+select{font:16px Inter,sans-serif;min-height:40px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px;width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sws{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-top:6px}
+.sw{display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px;font-weight:500;cursor:pointer}
+.sw input{appearance:none;width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;margin:0;flex:none;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw input:checked{background:var(--go)}
+.sw input:checked::after{left:19px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg .b{min-height:40px;padding:0 12px;font-size:14px}
+.band{padding:clamp(28px,4vw,56px) max(2vw,16px)}
+.band.alt{background:var(--pan)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{max-width:70ch;color:var(--mut);margin-bottom:22px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.step{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px}
+.band:not(.alt) .step{background:var(--pan);border-color:transparent}
+.step svg{width:100%;height:auto;display:block;margin-bottom:10px;border-radius:8px;background:#14171b}
+.step p{font-size:15px;color:var(--mut);margin:0}
+.maths{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;margin-top:18px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-variant-numeric:tabular-nums}
+.maths dt{color:var(--mut);font-size:15px}
+.maths dd{margin:0;font:600 16px Inter,sans-serif}
+.maths dd b{font-family:Manrope,sans-serif;font-weight:800}
+.pw{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:center}
+.scroll{overflow-x:auto}
+.pwd{min-width:640px;width:100%;height:auto;display:block}
+.pwd rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.pwd text{fill:var(--ink);font:600 14px Inter,sans-serif}
+.pwd text.s{fill:var(--mut);font-weight:500;font-size:12.5px}
+.pwd path{fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pwd path.on{stroke:var(--go);stroke-dasharray:7 7;animation:flow 1s linear infinite}
+.pwd path.on.rev{animation-direction:reverse}
+@keyframes flow{to{stroke-dashoffset:-14}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:10px;vertical-align:top}
+td:first-child{font-weight:600;white-space:nowrap}
+td .b{min-height:36px;font-size:14px;padding:0 12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+footer{padding:22px max(2vw,16px) 36px;border-top:1px solid var(--line)}
+@media(max-width:980px){.sim{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "scope" "side"}.pw,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stage{height:440px}.hint{display:none}.cap p{font-size:15px}.cap{flex-wrap:wrap}table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;white-space:normal;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);font-weight:500;text-align:left}.maths{grid-template-columns:minmax(0,1fr)}.maths dd{margin-bottom:6px}}
+@media(prefers-reduced-motion:reduce){.pwd path.on{animation:none}.stage.alarm::after{animation:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>IVFlow drip monitor simulation</h1>
+    <p class="mut">IVFlow clips onto the drip chamber of an IV set. Every falling drop crosses a green LED beam and dims four light sensors; the ESP32-C3 counts the drops, shows the flow in mL/h and sounds an alarm when the flow goes wrong.</p>
+  </div>
+  <div class="acts">
+    <button class="b pri" id="demo">Play guided demo</button>
+    <button class="b" id="full">Present full screen</button>
+  </div>
+</header>
+
+<section class="sim" id="sim">
+  <div class="stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="tags" id="tags"></div>
+    <div class="views" id="views">
+      <button data-v="setup">Whole IV set</button>
+      <button data-v="device" class="on">Device</button>
+      <button data-v="sensor">Sensor</button>
+      <button data-v="screen">Screen</button>
+      <button data-v="inside">Inside</button>
+    </div>
+    <div class="hint">Drag to turn, scroll to zoom</div>
+    <div class="nogl" id="nogl">The 3D view needs WebGL, which this browser has turned off. The signal, screen and alarms below still run.</div>
+    <div class="cap" id="cap"><span class="n" id="capn">1 / 9</span><p id="capt"></p><button id="capx">Stop demo</button></div>
+  </div>
+
+  <div class="scopebox">
+    <div class="sh">
+      <h3>Sensor signal, live</h3>
+      <div class="leg"><span><b style="background:#338ced"></b>LDR 1</span><span><b style="background:#e76624"></b>LDR 2</span><span><b style="background:#00a888"></b>LDR 3</span><span><b style="background:#d28e05"></b>LDR 4</span><span><b style="background:#e8eaed"></b>Dip below baseline</span><span><b style="background:#ff6b6b"></b>Threshold</span></div>
+    </div>
+    <div class="fig" id="fig"><canvas id="scope"></canvas><div class="tip" id="tip"></div></div>
+  </div>
+
+  <aside class="side">
+    <div class="card">
+      <div class="oled"><canvas id="oled" width="512" height="256" aria-label="IVFlow screen"></canvas></div>
+      <div class="row" style="margin-top:10px;justify-content:space-between">
+        <span class="chip" id="chip">Monitoring</span>
+        <button class="b" id="btn">Press button</button>
+      </div>
+      <div class="ro">
+        <div><div class="k">Drip rate</div><div class="v" id="rRate">33<small>drops/min</small></div></div>
+        <div><div class="k">Flow</div><div class="v" id="rFlow">100<small>mL/h</small></div></div>
+        <div><div class="k">Infused</div><div class="v" id="rInf">132<small>mL</small></div></div>
+        <div><div class="k">Time left</div><div class="v" id="rLeft">3 h 41</div></div>
+      </div>
+      <p class="small" id="rBat" style="margin:10px 0 0">Battery 78 %, 3.97 V</p>
+    </div>
+
+    <div class="card">
+      <p class="lbl">Scenarios</p>
+      <div class="scs" id="scs">
+        <button class="b on" data-sc="normal">Normal flow</button>
+        <button class="b" data-sc="fast">Clamp too open</button>
+        <button class="b" data-sc="slow">Clamp too tight</button>
+        <button class="b" data-sc="kink">Kinked tube</button>
+        <button class="b" data-sc="empty">Bag running out</button>
+        <button class="b" data-sc="lowbat">Low battery</button>
+        <button class="b" data-sc="light" style="grid-column:1/-1">Room lights switched on</button>
+      </div>
+      <div class="field">
+        <label for="clamp">Roller clamp (real drops/min) <output id="oClamp">33</output></label>
+        <input type="range" id="clamp" min="0" max="150" step="1" value="33">
+      </div>
+      <div class="field">
+        <label for="tgt">Set rate on IVFlow <output id="oTgt">100 mL/h</output></label>
+        <input type="range" id="tgt" min="10" max="300" step="5" value="100">
+      </div>
+      <div class="two field">
+        <div><label for="df">Drip set</label><select id="df"><option value="10">10 drops/mL</option><option value="15">15 drops/mL</option><option value="20" selected>20 drops/mL</option><option value="60">60 drops/mL (micro)</option></select></div>
+        <div><label for="bag">Bag size</label><select id="bag"><option value="100">100 mL</option><option value="250">250 mL</option><option value="500" selected>500 mL</option><option value="1000">1000 mL</option></select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="lbl">View and power</p>
+      <div class="sws">
+        <label class="sw"><input type="checkbox" id="xr">X-ray shell</label>
+        <label class="sw"><input type="checkbox" id="door">Door open</label>
+        <label class="sw"><input type="checkbox" id="lab" checked>Labels</label>
+        <label class="sw"><input type="checkbox" id="usb">USB-C plugged in</label>
+        <label class="sw"><input type="checkbox" id="snd" checked>Buzzer sound</label>
+      </div>
+      <p class="lbl" style="margin-top:10px">Speed</p>
+      <div class="seg" id="spd">
+        <button class="b" data-sp="0.25">¼×</button>
+        <button class="b" data-sp="0.5">½×</button>
+        <button class="b on" data-sp="1">1×</button>
+        <button class="b" data-sp="2">2×</button>
+        <button class="b" data-sp="4">4×</button>
+        <button class="b" id="pause">Pause</button>
+      </div>
+      <p class="small" style="margin:10px 0 0">Keys: Space pause, B button, D demo, X x-ray, 1 to 5 views.</p>
+    </div>
+  </aside>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>How a drop becomes a number</h2>
+    <p class="lead">IVFlow never touches the fluid. It watches light across the drip chamber and turns the time between shadows into a flow rate.</p>
+    <div class="steps">
+      <div class="step">
+        <svg viewBox="0 0 200 110" aria-hidden="true"><circle cx="100" cy="55" r="34" fill="none" stroke="#5d6670" stroke-width="2"/><path d="M30 55 L170 40 L170 70 Z" fill="#3ddc84" opacity=".28"/><rect x="18" y="47" width="12" height="16" rx="5" fill="#3ddc84"/><g fill="#d9a066"><rect x="172" y="30" width="8" height="10" rx="2"/><rect x="172" y="44" width="8" height="10" rx="2"/><rect x="172" y="58" width="8" height="10" rx="2"/><rect x="172" y="72" width="8" height="10" rx="2"/></g><circle cx="100" cy="40" r="6" fill="#bfe3ff"/></svg>
+        <h3>Light across the chamber</h3>
+        <p>A green LED (GPIO5, 82 Ω) shines across the chamber onto four LDRs behind an 18.2 × 1.2 mm slit, inside a black, light-tight insert.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M8 40 H70 C78 40 80 88 88 88 C96 88 98 46 110 42 C120 40 150 40 192 40" fill="none" stroke="#e76624" stroke-width="2.5"/><text x="96" y="104" fill="#9aa2ac" font-size="12" font-family="Inter,sans-serif">drop crosses</text></svg>
+        <h3>A drop casts a shadow</h3>
+        <p>Each LDR sits in a divider with 10 kΩ to ground, so less light means a lower voltage. A passing drop makes a sharp dip of tens of milliseconds.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M8 78 C60 76 120 60 192 58" fill="none" stroke="#9aa2ac" stroke-width="1.5" stroke-dasharray="4 4"/><path d="M8 78 C40 77 60 75 70 74 L76 104 L82 72 C120 66 150 62 192 58" fill="none" stroke="#e8eaed" stroke-width="2"/><path d="M8 92 H192" stroke="#ff6b6b" stroke-width="1.5" stroke-dasharray="6 4"/><path d="M76 14 l-6 -9 h12z" fill="#3ddc84"/></svg>
+        <h3>Baseline and threshold</h3>
+        <p>A 1 Hz baseline follows slow changes such as room light. Only a fast dip deeper than the threshold counts as a drop.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M20 70 H180" stroke="#5d6670" stroke-width="2"/><path d="M50 50 V70 M140 50 V70" stroke="#3ddc84" stroke-width="3"/><path d="M50 36 H140" stroke="#e8eaed" stroke-width="1.5"/><path d="M50 30 v12 M140 30 v12" stroke="#e8eaed" stroke-width="1.5"/><text x="95" y="28" text-anchor="middle" fill="#e8eaed" font-size="14" font-family="Inter,sans-serif" font-weight="600">1.80 s</text><text x="100" y="96" text-anchor="middle" fill="#9aa2ac" font-size="12" font-family="Inter,sans-serif">60 ÷ 1.80 = 33 drops/min</text></svg>
+        <h3>Interval to rate</h3>
+        <p>The ESP32-C3 averages the last four intervals. Drops/min × 60 ÷ drops per mL of the set gives mL/h.</p>
+      </div>
+      <div class="step">
+        <svg viewBox="0 0 200 110" aria-hidden="true"><rect x="36" y="22" width="96" height="56" rx="4" fill="#000" stroke="#3a3f46"/><text x="44" y="60" fill="#cfe6ff" font-size="26" font-family="Manrope,sans-serif" font-weight="800">33</text><text x="84" y="58" fill="#cfe6ff" font-size="11" font-family="Inter,sans-serif">drops/min</text><path d="M146 40 q8 10 0 20 M156 32 q14 18 0 36" fill="none" stroke="#ff6b6b" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <h3>Screen and alarm</h3>
+        <p>The OLED shows rate, mL/h, volume and time left. The buzzer (GPIO6) sounds on no flow, wrong rate, empty bag or low battery.</p>
+      </div>
+    </div>
+    <dl class="maths" id="maths"></dl>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap pw">
+    <div>
+      <h2>Runs on battery and keeps running while it charges</h2>
+      <p class="lead" style="margin-bottom:14px">Toggle “USB-C plugged in” above and watch the path change. Green lines carry current right now.</p>
+      <div class="scroll">
+        <svg class="pwd" viewBox="0 0 820 250" id="pwd">
+          <path id="pUT" d="M140 43 H200"/>
+          <path id="pTB" d="M370 43 H440"/>
+          <path id="pUD" d="M75 66 V110"/>
+          <path id="pTQ" d="M285 66 V110"/>
+          <path id="pDB" d="M75 156 V215 H285"/>
+          <path id="pQB" d="M285 156 V215"/>
+          <path id="pBS" d="M285 215 H510 V156"/>
+          <path id="pSL" d="M580 133 H640"/>
+          <path id="pLL" d="M725 156 V195"/>
+          <rect x="10" y="20" width="130" height="46" rx="8"/><text x="75" y="48" text-anchor="middle">USB-C 5 V</text>
+          <rect x="200" y="20" width="170" height="46" rx="8"/><text x="285" y="40" text-anchor="middle">TP4056 + DW01A</text><text class="s" x="285" y="57" text-anchor="middle">charger, protection</text>
+          <rect x="440" y="20" width="140" height="46" rx="8"/><text x="510" y="40" text-anchor="middle">Li-Po 3.7 V</text><text class="s" x="510" y="57" text-anchor="middle" id="pBatT">discharging</text>
+          <rect x="10" y="110" width="130" height="46" rx="8"/><text x="75" y="130" text-anchor="middle">D1 SS14</text><text class="s" x="75" y="147" text-anchor="middle">Schottky</text>
+          <rect x="200" y="110" width="170" height="46" rx="8"/><text x="285" y="130" text-anchor="middle">Q1 AO3401A</text><text class="s" x="285" y="147" text-anchor="middle" id="pQ1T">on, gate pulled low</text>
+          <rect x="440" y="110" width="140" height="46" rx="8"/><text x="510" y="138" text-anchor="middle">Power switch</text>
+          <rect x="640" y="110" width="170" height="46" rx="8"/><text x="725" y="130" text-anchor="middle">AP2112K-3.3</text><text class="s" x="725" y="147" text-anchor="middle">3.3 V regulator</text>
+          <rect x="640" y="195" width="170" height="46" rx="8"/><text x="725" y="223" text-anchor="middle">ESP32-C3, OLED, LDRs</text>
+          <text class="s" x="300" y="236">VSYS</text>
+        </svg>
+      </div>
+    </div>
+    <div>
+      <h3 id="pwH">On battery</h3>
+      <p id="pwP" class="mut"></p>
+      <p class="mut">Battery voltage is read on GPIO2 through a 100 kΩ / 100 kΩ divider that a 2N7002 (GPIO7) switches on only while measuring, so it does not drain the cell. The protected battery output never shares its negative with system ground.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap grid2">
+    <div>
+      <h2>What IVFlow warns about</h2>
+      <p class="lead" style="margin-bottom:14px">Each row can be triggered in the simulation.</p>
+      <table class="stack">
+        <thead><tr><th>Alarm</th><th>Rule in the firmware</th><th>Try</th></tr></thead>
+        <tbody>
+          <tr><td>NO FLOW</td><td>No drop for 3 × the expected gap, at least 8 s. Red screen, 3 beeps every 2 s.</td><td><button class="b" data-try="kink">Kink tube</button></td></tr>
+          <tr><td>RATE HIGH</td><td>Average rate more than 25 % above the set rate for 4 s.</td><td><button class="b" data-try="fast">Open clamp</button></td></tr>
+          <tr><td>RATE LOW</td><td>Average rate more than 25 % below the set rate for 4 s.</td><td><button class="b" data-try="slow">Tighten clamp</button></td></tr>
+          <tr><td>BAG EMPTY</td><td>No flow while less than 2 % of the bag is left.</td><td><button class="b" data-try="empty">Run out</button></td></tr>
+          <tr><td>BAG LOW</td><td>Less than 10 % left. Amber banner, 1 beep every 10 s.</td><td><button class="b" data-try="empty">Run out</button></td></tr>
+          <tr><td>LOW BATTERY</td><td>Below 3.60 V: warning. Below 3.40 V the device switches itself off, well above the DW01A cut-off.</td><td><button class="b" data-try="lowbat">Drain</button></td></tr>
+        </tbody>
+      </table>
+      <p class="small" style="margin-top:10px">The button silences the buzzer for 60 s; the alarm stays on screen until the cause is fixed.</p>
+    </div>
+    <div>
+      <h2>Inside the box</h2>
+      <p class="lead" style="margin-bottom:14px">46 × 41.5 mm two-layer PCB, parts on both sides.</p>
+      <table class="stack">
+        <thead><tr><th>Function</th><th>Part</th><th>ESP32-C3 pin</th></tr></thead>
+        <tbody>
+          <tr><td>LDR 1–4</td><td>JST-XH 5-pin strip, 10 kΩ + 10 nF each</td><td>GPIO0, 1, 3, 4</td></tr>
+          <tr><td>LED</td><td>5 mm green LED, 82 Ω</td><td>GPIO5</td></tr>
+          <tr><td>Buzzer</td><td>Active buzzer, AO3400A, 1N4148W</td><td>GPIO6</td></tr>
+          <tr><td>Battery sense</td><td>100k / 100k, 2N7002 switch</td><td>GPIO2, GPIO7</td></tr>
+          <tr><td>OLED</td><td>0.96″ SSD1306, I²C</td><td>SDA 8, SCL 9</td></tr>
+          <tr><td>Button</td><td>Push button, 100 nF</td><td>GPIO10</td></tr>
+          <tr><td>Expansion</td><td>1 × 5 header</td><td>GPIO20, 21</td></tr>
+          <tr><td>Power</td><td>TP4056 USB-C, SS14 + AO3401A, AP2112K-3.3</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer class="small">
+  This is a simulation, not measurements from a prototype. Sensor voltages, noise and alarm thresholds are modelled from the IVFlow circuit and the published DripOMeter method (green LED, LDR divider, 1 Hz baseline). Falling drops are drawn slower than real so the eye can follow them, and battery charge and drain run faster than real time.
+</footer>
+
+<script src="vendor/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
+<script src="vendor/OrbitControls.js"></script>
+<script>window.THREE&&!THREE.OrbitControls&&document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"><\/script>')</script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const DT=0.005, AXZ=-48, TIP=66, BEAM=59.5, FLUID=38, G=1400;
+const CHZ=[-6.9,-2.3,2.3,6.9], VB=[1.92,2.24,2.2,1.88], COL=['#338ced','#e76624','#00a888','#d28e05'];
+const TH=0.18, ALPHA=1-Math.exp(-2*Math.PI*1*DT), KD=1-Math.exp(-DT/0.012), KU=1-Math.exp(-DT/0.035);
+const CURVE=[[0,3.3],[.03,3.4],[.07,3.6],[.12,3.68],[.2,3.73],[.4,3.8],[.6,3.9],[.8,4.02],[1,4.18]];
+const vOf=s=>{for(let i=1;i<CURVE.length;i++){const[a,va]=CURVE[i-1],[b,vb]=CURVE[i];if(s<=b)return va+(vb-va)*(Math.max(0,s)-a)/(b-a)}return 4.18};
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const gpmFor=(mlh,df)=>mlh*df/60;
+
+const S={t:0,speed:1,paused:false,df:20,target:100,bag:500,clamp:33.3,realVol:368,infused:132,drops:2640,
+ form:0,interval:1.8,falls:[],splash:[],lf:[1,1,1,1],V:[0,0,0,0],amb:0,ambT:0,ambOff:0,base:0,inDip:false,dipT:0,
+ lastDet:0,ints:[1.8,1.8,1.8],devSince:null,alarm:null,warn:null,muteUntil:-1,page:0,flash:-9,
+ on:true,bootUntil:0,offMsgUntil:0,soc:0.78,drain:0.00002,usb:false,xray:false,door:false,labels:true,sound:true,scen:'normal'};
+S.interval=60/S.clamp;
+const dropR=()=>Math.cbrt(3*(1000/S.df)/(4*Math.PI));
+
+// ---------- scope buffer ----------
+const N=500; const buf={c:[0,1,2,3].map(()=>new Float32Array(N)),d:new Float32Array(N),k:new Uint8Array(N),w:0}; let sub=0, pendingMark=0;
+
+// ---------- simulation step ----------
+function step(dt){
+ S.t+=dt;
+ const flowing=S.clamp>0&&S.realVol>0;
+ if(flowing){S.form+=dt;if(S.form>=S.interval){S.form=0;S.interval=60/S.clamp*(1+(Math.random()-.5)*.08);
+   S.falls.push({y:TIP-dropR(),tt:0,r:dropR(),dz:(Math.random()-.5)*2});S.realVol=Math.max(0,S.realVol-1/S.df);}}
+ for(const f of S.falls){f.tt+=dt;f.y=TIP-f.r-0.5*G*f.tt*f.tt;}
+ for(const s of S.splash)s.t+=dt;S.splash=S.splash.filter(s=>s.t<.6);
+ for(const f of S.falls)if(f.y<FLUID){S.splash.push({t:0});if(S.splash.length>3)S.splash.shift();}
+ S.falls=S.falls.filter(f=>f.y>=FLUID);
+ // ambient light
+ if(S.ambOff&&S.t>S.ambOff){S.ambT=0;S.ambOff=0;}
+ S.amb+=(S.ambT-S.amb)*(1-Math.exp(-dt/2));
+ const led=S.on?1:0; let sum=0;
+ for(let c=0;c<4;c++){let L=1;
+  for(const f of S.falls){const ov=Math.min(1,Math.max(0,(f.r+0.6-Math.abs(f.y-BEAM))/1.2));if(ov>0)L-=0.45*ov*Math.exp(-((CHZ[c]-f.dz)**2)/(2*4.5*4.5));}
+  S.lf[c]+=(L-S.lf[c])*(L<S.lf[c]?KD:KU);
+  S.V[c]=VB[c]*(0.3+0.7*S.lf[c]*led)+S.amb*(0.9+c*0.05)+gauss()*0.006; sum+=S.V[c];}
+ if(!S.base)S.base=sum;
+ if(!S.inDip||S.t-S.dipT>0.5)S.base+=(sum-S.base)*ALPHA;
+ const d=S.base-sum;
+ if(!S.inDip&&d>TH&&S.t-S.lastDet>0.15){S.inDip=true;S.dipT=S.t;detect();}
+ else if(S.inDip&&d<TH*0.4)S.inDip=false;
+ // battery
+ if(S.usb)S.soc=Math.min(1,S.soc+dt*0.004);else if(S.on)S.soc=Math.max(0,S.soc-dt*S.drain);
+ const vb=vOf(S.soc);
+ if(S.on&&!S.usb&&vb<3.40){S.on=false;S.offMsgUntil=S.t+3;S.alarm=null;S.warn=null;}
+ if(!S.on&&S.usb&&S.offMsgUntil<S.t)boot();
+ if(S.on)evalAlarms();
+ // scope buffer at 100 Hz
+ if(++sub>=2){sub=0;const w=buf.w;for(let c=0;c<4;c++)buf.c[c][w]=S.V[c];buf.d[w]=d;buf.k[w]=pendingMark;pendingMark=0;buf.w=(w+1)%N;}
+}
+function boot(){S.on=true;S.bootUntil=S.t+1.6;S.lastDet=S.t;S.ints=[];S.alarm=null;S.devSince=null;S.base=0;}
+function avgInt(){return S.ints.length?S.ints.reduce((a,b)=>a+b,0)/S.ints.length:null}
+function mRate(){if(!S.on||S.ints.length<2)return null;const a=avgInt(),since=S.t-S.lastDet;return 60/Math.max(a,since>a*1.5?since:a);}
+function detect(){
+ if(!S.on||S.t<S.bootUntil)return;
+ const gap=S.t-S.lastDet,a0=avgInt(); if(S.lastDet>0&&gap<60){if(a0&&gap>Math.max(2.5*a0,5))S.ints=[];else{S.ints.push(gap);if(S.ints.length>4)S.ints.shift();}}
+ S.lastDet=S.t;S.drops++;S.infused+=1/S.df;S.flash=S.t;pendingMark=1;
+ if(S.alarm==='NO FLOW'||S.alarm==='BAG EMPTY')S.alarm=null;
+ if(S.ints.length>=2){const dev=(60/avgInt()*60/S.df-S.target)/S.target;
+  if(Math.abs(dev)>0.25){if(S.devSince===null)S.devSince=S.t;if(S.t-S.devSince>=4)S.alarm=dev>0?'RATE HIGH':'RATE LOW';}
+  else{S.devSince=null;if(S.alarm&&S.alarm.startsWith('RATE'))S.alarm=null;}}
+}
+function evalAlarms(){
+ if(S.t<S.bootUntil)return;
+ const exp=60/Math.max(0.1,gpmFor(S.target,S.df)),since=S.t-S.lastDet,remain=S.bag-S.infused;
+ if(since>Math.max(3*exp,8)){S.alarm=remain<S.bag*0.02?'BAG EMPTY':'NO FLOW';S.devSince=null;}
+ let w=null; if(remain<S.bag*0.1)w='BAG LOW'; if(!S.usb&&vOf(S.soc)<3.6)w='LOW BATTERY'; S.warn=w;
+ if(!S.alarm&&S.muteUntil>S.t&&!S.warn)S.muteUntil=-1;
+}
+function press(){
+ pressAnim=performance.now();
+ if(!S.on)return;
+ if(S.alarm&&!(S.muteUntil>S.t)){S.muteUntil=S.t+60;}
+ else S.page=(S.page+1)%3;
+ drawOled();
+}
+
+// ---------- scenarios ----------
+function setClamp(v){S.clamp=v;S.interval=v>0?60/v*(1+(Math.random()-.5)*.08):Infinity;if(S.form>S.interval)S.form=S.interval*0.9;}
+function scenario(k){
+ S.scen=k;S.alarm=null;S.devSince=null;S.muteUntil=-1;
+ const g=gpmFor(S.target,S.df);
+ if(k!=='light'&&k!=='lowbat'){S.ambT=0;}
+ if(k==='normal'){if(S.realVol<S.bag*0.15){S.realVol=S.bag*0.74;S.infused=S.bag-S.realVol;S.drops=Math.round(S.infused*S.df);}
+  if(S.soc<0.3){S.soc=0.78;}S.drain=0.00002;if(!S.on)boot();setClamp(g);}
+ if(k==='fast')setClamp(g*1.6);
+ if(k==='slow')setClamp(g*0.55);
+ if(k==='kink')setClamp(0);
+ if(k==='empty'){S.realVol=Math.max(0.6,S.bag*0.0024);S.infused=S.bag-S.realVol;S.drops=Math.round(S.infused*S.df);setClamp(g);}
+ if(k==='lowbat'){S.usb=false;S.soc=0.085;S.drain=0.004;if(!S.on)boot();}
+ if(k==='light'){S.ambT=0.32;S.ambOff=S.t+6;}
+ syncUI();
+}
+
+// ---------- OLED ----------
+const big=$('#oled'),bx=big.getContext('2d'),oc=document.createElement('canvas');oc.width=256;oc.height=128;const ox=oc.getContext('2d',{willReadFrequently:true});
+let oledTex=null;
+const fmtLeft=h=>{if(!isFinite(h)||h<0)return'--';const m=Math.round(h*60);return m>=60?`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`:`${m} min`;};
+function batPct(){return Math.round(Math.max(0,Math.min(1,(vOf(S.soc)-3.4)/(4.18-3.4)))*100)}
+function drawOled(){
+ const c=ox;c.globalCompositeOperation='source-over';c.clearRect(0,0,256,128);c.fillStyle='#fff';c.strokeStyle='#fff';c.lineWidth=2;c.textBaseline='alphabetic';
+ const wall=performance.now()/1000;
+ if(!S.on){if(S.offMsgUntil>S.t){c.textAlign='center';c.font='800 30px Manrope,Arial';c.fillText('BATTERY LOW',128,58);c.font='600 18px Arial';c.fillText('Switching off',128,92);}}
+ else if(S.t<S.bootUntil){c.textAlign='center';c.font='800 44px Manrope,Arial';c.fillText('IVFlow',128,66);c.font='600 18px Arial';c.fillText('starting',128,100);}
+ else if(S.alarm&&!(S.muteUntil>S.t)){
+  const inv=(wall%1)<0.6;if(inv){c.fillRect(0,0,256,128);c.globalCompositeOperation='destination-out';}
+  c.textAlign='center';c.font='800 38px Manrope,Arial';c.fillText(S.alarm,128,56);c.font='600 17px Arial';
+  const fl=mRate()?Math.round(mRate()*60/S.df):0;
+  const hint={'NO FLOW':'Check clamp and tube','BAG EMPTY':'Replace the IV bag','RATE HIGH':`${fl} mL/h, set ${S.target}`,'RATE LOW':`${fl} mL/h, set ${S.target}`}[S.alarm];
+  c.fillText(hint,128,86);c.fillText('Press to silence',128,114);
+ } else {
+  // status bar
+  c.textAlign='left';c.font='700 16px Arial';c.fillText(['FLOW','VOLUME','SENSOR'][S.page],4,16);
+  if(S.t-S.flash<0.25){c.beginPath();c.moveTo(126,2);c.bezierCurveTo(122,9,120,12,120,14);c.arc(126,14,6,Math.PI,0,true);c.bezierCurveTo(132,12,130,9,126,2);c.fill();}
+  if(S.usb){c.beginPath();c.moveTo(238,2);c.lineTo(228,11);c.lineTo(235,11);c.lineTo(231,20);c.lineTo(243,8);c.lineTo(236,8);c.closePath();c.fill();c.textAlign='right';c.fillText('USB',222,16);}
+  else{c.strokeRect(214,4,30,13);c.fillRect(244,8,3,5);const p=batPct();if(!(S.warn==='LOW BATTERY'&&wall%1<.5))c.fillRect(216,6,Math.max(1,26*p/100),9);c.textAlign='right';c.fillText(p+'%',208,16);}
+  c.fillRect(0,22,256,2);
+  const r=mRate(),fl=r?r*60/S.df:null,remain=Math.max(0,S.bag-S.infused);
+  if(S.page===0){c.textAlign='left';c.font='800 58px Manrope,Arial';const t=r?String(Math.round(r)):'--';c.fillText(t,2,82);const w=c.measureText(t).width;c.font='600 15px Arial';c.fillText('drops',w+8,62);c.fillText('/min',w+8,80);
+   c.textAlign='right';c.font='800 30px Manrope,Arial';c.fillText(fl?String(Math.round(fl)):'--',252,62);c.font='600 15px Arial';c.fillText('mL/h',252,80);
+   c.textAlign='left';c.font='600 16px Arial';c.fillText(`SET ${S.target} mL/h   ${S.df} gtt/mL`,4,118);}
+  if(S.page===1){c.font='600 17px Arial';const rows=[['Infused',Math.round(S.infused)+' mL',52],['Left',Math.round(remain)+' mL',80],['Time left',fmtLeft(fl?remain/fl:Infinity),108]];
+   for(const[a,b,y]of rows){c.textAlign='left';c.fillText(a,4,y);c.textAlign='right';c.font='800 22px Manrope,Arial';c.fillText(b,252,y);c.font='600 17px Arial';}}
+  if(S.page===2){for(let i=0;i<4;i++){const h=Math.max(2,(S.V[i]/3.3)*74),x=18+i*48;c.fillRect(x,104-h,30,h);c.textAlign='center';c.font='600 13px Arial';c.fillText('L'+(i+1),x+15,122);}
+   c.textAlign='right';c.font='600 15px Arial';c.fillText('base',252,52);c.font='800 20px Manrope,Arial';c.fillText((S.base/4).toFixed(2)+'V',252,74);c.font='600 15px Arial';c.fillText(S.drops+' drops',252,104);}
+  const ban=S.alarm&&S.muteUntil>S.t?`SILENCED ${Math.ceil(S.muteUntil-S.t)} s`:S.warn;
+  if(ban){c.globalCompositeOperation='source-over';c.fillRect(0,100,256,28);c.globalCompositeOperation='destination-out';c.textAlign='center';c.font='800 18px Manrope,Arial';c.fillText(S.alarm&&S.muteUntil>S.t?S.alarm+' · '+ban:ban,128,121);}
+ }
+ // threshold to 1-bit pixels
+ const im=c.getImageData(0,0,256,128),d=im.data;
+ for(let i=0;i<d.length;i+=4){const on=d[i+3]>110;d[i]=on?206:0;d[i+1]=on?232:0;d[i+2]=on?255:0;d[i+3]=255;}
+ c.putImageData(im,0,0);bx.imageSmoothingEnabled=false;bx.drawImage(oc,0,0,512,256);
+ if(oledTex)oledTex.needsUpdate=true;
+}
+
+// ---------- scope ----------
+const sc=$('#scope'),sx=sc.getContext('2d'),tip=$('#tip');let hoverX=null;
+function drawScope(){
+ const W=sc.clientWidth,H=sc.clientHeight;if(!W)return;const dpr=Math.min(2,devicePixelRatio||1);
+ if(sc.width!==Math.round(W*dpr)||sc.height!==Math.round(H*dpr)){sc.width=Math.round(W*dpr);sc.height=Math.round(H*dpr);}
+ sx.setTransform(dpr,0,0,dpr,0,0);sx.clearRect(0,0,W,H);
+ const L=W<520?34:46,R=8,pw=W-L-R,h1=(H-26)*0.56,t2=h1+14,h2=H-26-t2;
+ const y1=v=>h1*(1-Math.min(2,Math.max(0,v-1))/2),y2=v=>t2+h2*(1-Math.min(1.7,Math.max(-0.1,v))/1.6),xi=k=>L+k/(N-1)*pw;
+ sx.font='12px Inter,sans-serif';sx.textAlign='right';sx.textBaseline='middle';
+ sx.strokeStyle='rgba(255,255,255,.08)';sx.lineWidth=1;sx.fillStyle='#9aa2ac';
+ for(const v of[1.5,2,2.5]){sx.beginPath();sx.moveTo(L,y1(v));sx.lineTo(W-R,y1(v));sx.stroke();sx.fillText(v.toFixed(1)+(W<520?'':' V'),L-6,y1(v));}
+ for(const v of[0,0.8]){sx.beginPath();sx.moveTo(L,y2(v));sx.lineTo(W-R,y2(v));sx.stroke();sx.fillText(v.toFixed(1)+(W<520?'':' V'),L-6,y2(v));}
+ const w=buf.w;
+ for(let c=0;c<4;c++){sx.strokeStyle=COL[c];sx.lineWidth=1.5;sx.beginPath();for(let k=0;k<N;k++){const v=buf.c[c][(w+k)%N];if(!v)continue;k?sx.lineTo(xi(k),y1(v)):sx.moveTo(xi(k),y1(v));}sx.stroke();}
+ sx.strokeStyle='#ff6b6b';sx.setLineDash([6,4]);sx.beginPath();sx.moveTo(L,y2(TH));sx.lineTo(W-R,y2(TH));sx.stroke();sx.setLineDash([]);
+ sx.strokeStyle='#e8eaed';sx.lineWidth=1.5;sx.beginPath();for(let k=0;k<N;k++){const v=buf.d[(w+k)%N];k?sx.lineTo(xi(k),y2(v)):sx.moveTo(xi(k),y2(v));}sx.stroke();
+ sx.fillStyle='#3ddc84';for(let k=0;k<N;k++)if(buf.k[(w+k)%N]){const x=xi(k);sx.beginPath();sx.moveTo(x,t2+10);sx.lineTo(x-5,t2+1);sx.lineTo(x+5,t2+1);sx.fill();sx.fillStyle='rgba(61,220,132,.18)';sx.fillRect(x-.5,t2+10,1,h2-10);sx.fillStyle='#3ddc84';}
+ sx.textAlign='center';sx.textBaseline='alphabetic';sx.fillStyle='#9aa2ac';
+ for(let s=0;s<=5;s++){if(W<520&&s%2)continue;sx.fillText(s===5?'now':`−${5-s} s`,L+s/5*pw,H-4);}
+ sx.textAlign='left';sx.fillStyle='#c9ced3';sx.fillText('LDR voltage',L+6,13);sx.fillText('Dip below baseline (drop counted ▼)',L+6,t2+h2-4);
+ if(hoverX!==null&&hoverX>=L){const k=Math.round((hoverX-L)/pw*(N-1));if(k>=0&&k<N){const i=(w+k)%N;sx.strokeStyle='rgba(255,255,255,.4)';sx.beginPath();sx.moveTo(xi(k),0);sx.lineTo(xi(k),H-18);sx.stroke();
+  tip.style.display='block';tip.innerHTML=`${((N-1-k)/100).toFixed(2)} s ago<br>`+[0,1,2,3].map(c=>`<span style="color:${COL[c]}">■</span> LDR ${c+1}: ${buf.c[c][i].toFixed(2)} V`).join('<br>')+`<br>Dip: ${buf.d[i].toFixed(2)} V`;
+  tip.style.left=Math.min(W-170,xi(k)+10)+'px';tip.style.top='8px';}}else tip.style.display='none';
+}
+sc.addEventListener('pointermove',e=>{const r=sc.getBoundingClientRect();hoverX=e.clientX-r.left;});
+sc.addEventListener('pointerleave',()=>{hoverX=null;});
+
+// ---------- 3D ----------
+let R3=null,pressAnim=0;
+function init3D(){
+ const T=THREE,cv=$('#gl'),stage=$('#stage');
+ const rd=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});rd.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ rd.outputEncoding=T.sRGBEncoding;rd.toneMapping=T.ACESFilmicToneMapping;rd.toneMappingExposure=1.0;
+ const sc3=new T.Scene(),cam=new T.PerspectiveCamera(32,1,1,5000),ctl=new T.OrbitControls(cam,cv);
+ ctl.enableDamping=true;ctl.minDistance=50;ctl.maxDistance=1100;ctl.enablePan=true;
+ // studio environment for reflections
+ const pm=new T.PMREMGenerator(rd),es=new T.Scene();es.background=new T.Color(0x0c0d0f);
+ const room=new T.Mesh(new T.BoxGeometry(100,60,100),new T.MeshBasicMaterial({color:0x141619,side:T.BackSide}));es.add(room);
+ const pan=(w,h,x,y,z,i)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(i,i,i),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m);};
+ pan(40,10,0,28,0,6);pan(30,20,45,5,20,3);pan(20,30,-45,0,-10,1.6);pan(30,12,0,5,48,2.5);
+ sc3.environment=pm.fromScene(es,0.04).texture;
+ sc3.add(new T.HemisphereLight(0xffffff,0x3a4048,0.45));
+ const key=new T.DirectionalLight(0xffffff,1.0);key.position.set(220,320,260);sc3.add(key);
+ const rim=new T.DirectionalLight(0xcfe0ff,0.55);rim.position.set(-260,140,-220);sc3.add(rim);
+ // materials
+ const M={
+  pearl:new T.MeshPhysicalMaterial({color:0xf1eee7,roughness:.45,clearcoat:.35,clearcoatRoughness:.45}),
+  face:new T.MeshPhysicalMaterial({color:0x020203,roughness:.12,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.6}),
+  black:new T.MeshStandardMaterial({color:0x121315,roughness:.9}),
+  ins:new T.MeshStandardMaterial({color:0x111214,roughness:.92}),
+  grey:new T.MeshStandardMaterial({color:0x60656d,roughness:.45}),
+  dark:new T.MeshStandardMaterial({color:0x2a2d32,roughness:.5}),
+  glass:new T.MeshPhysicalMaterial({color:0xffffff,roughness:.04,transparent:true,opacity:.2,clearcoat:1,side:T.DoubleSide,depthWrite:false}),
+  tube:new T.MeshPhysicalMaterial({color:0xe9f4ff,roughness:.15,transparent:true,opacity:.55,clearcoat:1}),
+  fluid:new T.MeshPhysicalMaterial({color:0x9fd2ff,roughness:.08,transparent:true,opacity:.45,depthWrite:false}),
+  drop:new T.MeshPhysicalMaterial({color:0xd8efff,roughness:0,transparent:true,opacity:.9,clearcoat:1,emissive:0x0d2433}),
+  pcb:new T.MeshStandardMaterial({color:0x1b5e3b,roughness:.55}),
+  mcu:new T.MeshStandardMaterial({color:0x1d2b66,roughness:.5}),
+  metal:new T.MeshStandardMaterial({color:0xc9ced3,metalness:.75,roughness:.28}),
+  pouch:new T.MeshStandardMaterial({color:0xb8bec6,metalness:.55,roughness:.35}),
+  chg:new T.MeshStandardMaterial({color:0x1d4fb8,roughness:.5}),
+  jst:new T.MeshStandardMaterial({color:0xeeeae0,roughness:.6}),
+  clampM:new T.MeshStandardMaterial({color:0x2f6fd0,roughness:.4}),
+  bag:new T.MeshPhysicalMaterial({color:0xf4f8fb,roughness:.25,transparent:true,opacity:.3,clearcoat:.6,depthWrite:false,side:T.DoubleSide}),
+ };
+ const shell=[M.pearl,M.face,M.ins];
+ const add=(g,m,x=0,y=0,z=0,p=sc3)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o;};
+ const box=(w,h,d,m,x,y,z,p)=>add(new T.BoxGeometry(w,h,d),m,x,y,z,p);
+ const cyl=(r1,r2,h,m,x,y,z,p,seg=32,open=false)=>add(new T.CylinderGeometry(r1,r2,h,seg,1,open),m,x,y,z,p);
+ function shape(x0,y0,x1,y1,[bl,br,tr,tl],notch){const s=new T.Shape();
+  s.moveTo(x0+bl,y0);s.lineTo(x1-br,y0);if(br>0)s.absarc(x1-br,y0+br,br,-Math.PI/2,0,false);
+  s.lineTo(x1,y1-tr);if(tr>0)s.absarc(x1-tr,y1-tr,tr,0,Math.PI/2,false);
+  if(notch){s.lineTo(notch[0],y1);s.lineTo(notch[0],y1-notch[1]);s.lineTo(-notch[0],y1-notch[1]);s.lineTo(-notch[0],y1);}
+  s.lineTo(x0+tl,y1);if(tl>0)s.absarc(x0+tl,y1-tl,tl,Math.PI/2,Math.PI,false);
+  s.lineTo(x0,y0+bl);if(bl>0)s.absarc(x0+bl,y0+bl,bl,Math.PI,1.5*Math.PI,false);return s;}
+ function slab(s,z0,z1,b,m,p=sc3){const g=new T.ExtrudeGeometry(s,{depth:Math.max(.01,z1-z0-2*b),bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelSegments:3,curveSegments:24});g.translate(0,0,z0+b);const o=new T.Mesh(g,m);p.add(o);return o;}
+ const body=i=>shape(-27+i,-73+i,27-i,73-i,[12-i,12-i,12-i,12-i],[11+i,6]);
+ slab(body(3),-38,-1,3,M.pearl);
+ slab(body(1.8),-2,0.2,.6,M.face);
+ const hb=(x0,x1,i,left)=>shape(x0+i,11+i,x1-i,73-i,left?[1,0,0,12-i]:[0,1,12-i,0]);
+ slab(hb(-27,-11,2.5,true),-58,-36,2.5,M.pearl);slab(hb(11,27,2.5,false),-58,-36,2.5,M.pearl);
+ box(1.2,62,20,M.ins,-10.4,42,AXZ);box(1.2,62,20,M.ins,10.4,42,AXZ);box(20,62,1.2,M.ins,0,42,-38.4);box(20,3,20,M.ins,0,12.5,AXZ);
+ // door (pivot on the right side seen from the front)
+ const doorG=new T.Group();doorG.position.set(27,0,-61.2);sc3.add(doorG);
+ const doorM=slab(shape(-54+1.2,11+1.2,-1.2,73-1.2,[1,1,10.8,10.8]),0,3,1.2,M.pearl,doorG);
+ box(20,58,1,M.ins,-27,42,3.6,doorG);
+ // OLED and logo on the face
+ oledTex=new T.CanvasTexture(big);oledTex.encoding=T.sRGBEncoding;oledTex.magFilter=T.NearestFilter;
+ add(new T.PlaneGeometry(25,12.5),new T.MeshBasicMaterial({map:oledTex,toneMapped:false}),0,44,0.25);
+ const lg=document.createElement('canvas');lg.width=256;lg.height=64;const lx=lg.getContext('2d');lx.fillStyle='#8a8f96';lx.font='700 40px Manrope,Arial';lx.textAlign='center';lx.fillText('IVFlow',128,46);
+ const lt=new T.CanvasTexture(lg);lt.encoding=T.sRGBEncoding;add(new T.PlaneGeometry(20,5),new T.MeshBasicMaterial({map:lt,transparent:true,toneMapped:false}),0,-60,0.25);
+ // side controls
+ const btnM=cyl(4,4,3,M.dark,28.4,-12,-19);btnM.rotation.z=Math.PI/2;
+ box(2.4,5,9,M.dark,28,-56,-19);const lever=box(5,1.6,1.6,M.metal,30.5,-56,-19);
+ // chamber
+ const glass=cyl(8.75,8.75,49.5,M.glass,0,45.25,AXZ,sc3,40,true);glass.renderOrder=3;
+ cyl(2.2,8.75,6,M.glass,0,17.5,AXZ,sc3,40,true);
+ cyl(8.35,8.35,17.5,M.fluid,0,29.25,AXZ,sc3,40);
+ cyl(9.6,9.6,9,M.grey,0,74.5,AXZ);cyl(4.2,5,16,M.grey,0,87,AXZ);
+ cyl(1.1,1.5,4,M.tube,0,68,AXZ,sc3,16);
+ const tubeLen=14.5+175;cyl(2,2,tubeLen,M.tube,0,14.5-tubeLen/2,AXZ,sc3,16);
+ cyl(3,3,16,M.tube,0,102,AXZ,sc3,16);
+ // roller clamp
+ box(13,38,12,M.clampM,0,-130,AXZ);const wheel=cyl(6.5,6.5,5,M.dark,0,-130,AXZ-6.5,sc3,24);wheel.rotation.z=Math.PI/2;
+ // bag
+ const bagG=new T.Group();sc3.add(bagG);
+ slab(shape(-50,110,50,270,[16,16,16,16]),AXZ-8,AXZ+8,5.5,M.bag,bagG).renderOrder=2;
+ const bagF=box(92,1,10,M.fluid,0,118,AXZ,bagG);
+ const bl=document.createElement('canvas');bl.width=256;bl.height=256;const bc=bl.getContext('2d');bc.fillStyle='#1d4e9a';bc.font='700 26px Inter,Arial';bc.textAlign='center';bc.fillText('0.9% Sodium',128,60);bc.fillText('Chloride',128,92);bc.font='800 40px Manrope,Arial';bc.fillText('500 mL',128,150);
+ bc.fillRect(214,170,3,80);for(let i=0;i<=8;i++)bc.fillRect(200,170+i*10,i%2?8:16,2);
+ const bt=new T.CanvasTexture(bl);bt.encoding=T.sRGBEncoding;add(new T.PlaneGeometry(64,64),new T.MeshBasicMaterial({map:bt,transparent:true,depthWrite:false}),0,218,AXZ+8.6,bagG);
+ const hook=add(new T.TorusGeometry(7,1.4,10,28),M.metal,0,280,AXZ,bagG);cyl(1.2,1.2,60,M.metal,0,316,AXZ,bagG,12);
+ // sensor: LED, slit, LDRs, beam
+ const ledM=new T.MeshStandardMaterial({color:0x2bd46f,emissive:0x2bd46f,emissiveIntensity:1.4,roughness:.3});
+ const led=cyl(2.5,2.5,5,ledM,-14,BEAM,AXZ,sc3,20);led.rotation.z=Math.PI/2;
+ const ldrs=CHZ.map(z=>{const m=new T.MeshStandardMaterial({color:0xc98d55,emissive:0xff8a2a,emissiveIntensity:.4,roughness:.5});const o=cyl(2.3,2.3,1.6,m,13,BEAM,AXZ+z,sc3,20);o.rotation.z=Math.PI/2;return m;});
+ const slitM=new T.MeshBasicMaterial({color:0x40ff90,transparent:true,opacity:.6,side:T.DoubleSide});const slit=add(new T.PlaneGeometry(18.2,1.2),slitM,9.7,BEAM,AXZ);slit.rotation.y=-Math.PI/2;
+ const bgeo=new T.CylinderGeometry(9.6,2.4,20,40,1,true);bgeo.rotateZ(-Math.PI/2);
+ const beamM=new T.MeshBasicMaterial({color:0x45ff8a,transparent:true,opacity:.3,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+ const beam=add(bgeo,beamM,-0.5,BEAM,AXZ);beam.scale.set(1,0.17,1);
+ const glowM=beamM.clone();glowM.opacity=.06;const glow=add(bgeo.clone(),glowM,-0.5,BEAM,AXZ);glow.scale.set(1,.6,1);
+ // drops + splashes
+ const sph=new T.SphereGeometry(1,20,14);
+ const form=add(sph,M.drop,0,TIP,AXZ);const dropsM=[0,1,2,3].map(()=>{const o=add(sph,M.drop,0,0,AXZ);o.visible=false;return o;});
+ const ringM=new T.MeshBasicMaterial({color:0xcfeaff,transparent:true,opacity:.7,depthWrite:false});
+ const rings=[0,1,2].map(()=>{const o=add(new T.TorusGeometry(1,.18,6,32),ringM.clone(),0,FLUID+.2,AXZ);o.rotation.x=Math.PI/2;o.visible=false;return o;});
+ // internals
+ box(27,28,1.4,M.chg,0,44,-4.5);
+ box(46,41.5,1.6,M.pcb,0,-12,-14);
+ [[-7.6],[7.6]].forEach(([x])=>box(2.6,20.3,8.5,M.black,x,-8,-19.3));
+ const smini=box(18,22.5,1.2,M.mcu,0,-8,-24.2);box(7,7,1,M.metal,0,-11,-25.2);box(9,3,1,M.dark,0,2,-25);
+ [[-15,-27,8,6],[14,-28,6,6],[-16,4,6,10],[16,4,6,10],[-2,-29,15,6]].forEach(([x,y,w,h])=>box(w,h,5.5,M.jst,x,y,-17.6));
+ box(40,30,8,M.pouch,0,-52,-6.5);
+ box(17,28,1.4,M.chg,0,-55,-30);box(9,7.5,3.2,M.metal,0,-70.5,-29);
+ const buz=cyl(6,6,9.5,M.black,15,-60,-28,sc3,24);buz.rotation.x=Math.PI/2;
+ // alarm sound rings
+ const sndM=new T.MeshBasicMaterial({color:0xff5a5a,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
+ const snd=[0,1,2].map(()=>{const o=add(new T.TorusGeometry(1,.5,6,40),sndM.clone(),0,-60,-19);o.visible=false;return o;});
+ let sndStart=-9;
+ // labels
+ const TAGS=[['IV bag',[52,200,AXZ],'all'],['Drip chamber',[-9,30,AXZ],'sensor'],['Tube to patient',[3,-95,AXZ],'all'],['Spike cap',[10,80,AXZ],'all'],['OLED screen',[13,44,0.3],'all'],['Button',[30,-12,-19],'all'],['Power switch',[30,-56,-19],'all'],['Roller clamp',[7,-122,AXZ],'all'],
+  ['Green LED',[-16,BEAM,AXZ],'sensor'],['4 LDRs behind 1.2 mm slit',[13,BEAM+2,AXZ+9],'sensor'],['ESP32-C3 SuperMini',[9,-6,-25],'xray'],['3.7 V Li-Po',[-20,-60,-6],'xray'],['TP4056 USB-C charger',[-8,-66,-30],'xray'],['Buzzer',[21,-66,-28],'xray'],['Main PCB',[-23,-26,-14],'xray']];
+ const tagEls=TAGS.map(([t])=>{const e=document.createElement('div');e.className='tag';e.innerHTML='<i></i><span></span>';e.querySelector('span').textContent=t;$('#tags').appendChild(e);return e;});
+ const VIEWS={setup:{t:[0,70,-30],p:[430,190,560]},device:{t:[0,8,-26],p:[205,95,250]},sensor:{t:[0,57,-48],p:[70,100,-138]},screen:{t:[0,40,0],p:[34,58,100]},inside:{t:[0,-30,-18],p:[160,40,-190]}};
+ let tw=null;
+ function goView(k,instant){const v=VIEWS[k];if(!v)return;const p0=cam.position.clone(),t0=ctl.target.clone(),p1=new T.Vector3(...v.p),t1=new T.Vector3(...v.t);
+  if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){cam.position.copy(p1);ctl.target.copy(t1);ctl.update();return;}tw={p0,t0,p1,t1,s:performance.now()};}
+ goView('device',true);
+ function resize(){const w=stage.clientWidth,h=stage.clientHeight;rd.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+ const ro3=new ResizeObserver(resize);ro3.observe(stage);resize();
+ // click on 3D button / door
+ const rc=new T.Raycaster();let pd=null;
+ cv.addEventListener('pointerdown',e=>{pd=[e.clientX,e.clientY];});
+ cv.addEventListener('pointerup',e=>{if(!pd||Math.hypot(e.clientX-pd[0],e.clientY-pd[1])>5)return;const r=cv.getBoundingClientRect();
+  rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);
+  const hit=rc.intersectObjects([btnM,doorM])[0];if(!hit)return;if(hit.object===btnM)press();else{S.door=!S.door;syncUI();}});
+ let doorA=0,xrayA=-1,wheelY=-130;const v3=new T.Vector3();
+ function frame(fd){
+  if(tw){const k=Math.min(1,(performance.now()-tw.s)/1400),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);if(k>=1)tw=null;}
+  ctl.update();
+  if(xrayA!==+S.xray){xrayA=+S.xray;for(const m of shell){m.transparent=S.xray;m.opacity=S.xray?(m===M.face?.3:m===M.ins?.4:.14):1;m.depthWrite=!S.xray;m.needsUpdate=true;}}
+  doorA+=((S.door?1:0)-doorA)*Math.min(1,fd*5);doorG.rotation.y=-1.95*doorA;
+  // drops
+  const r=dropR(),flowing=S.clamp>0&&S.realVol>0,fr=flowing?Math.max(.06,Math.min(1,S.form/S.interval)):0;
+  form.visible=fr>0;const rr=r*Math.cbrt(fr);form.scale.set(rr,rr*1.18,rr);form.position.y=TIP-rr*1.05;
+  dropsM.forEach((o,i)=>{const f=S.falls[i];o.visible=!!f;if(f){const st=1+Math.min(.25,f.tt*1.5);o.scale.set(f.r/Math.sqrt(st),f.r*st,f.r/Math.sqrt(st));o.position.set(0,f.y,AXZ+f.dz*.5);}});
+  rings.forEach((o,i)=>{const s=S.splash[i];o.visible=!!s;if(s){const k=s.t/.6;o.scale.setScalar(1.5+6.5*k);o.material.opacity=.7*(1-k);}});
+  // light
+  const on=S.on?1:0,avg=(S.lf[0]+S.lf[1]+S.lf[2]+S.lf[3])/4;
+  beamM.opacity=on*(.12+.3*avg);glowM.opacity=on*.06;ledM.emissiveIntensity=on*1.6;slitM.opacity=on*.25+on*.45*avg;
+  ldrs.forEach((m,c)=>m.emissiveIntensity=on*(.05+.55*S.lf[c]));
+  // clamp wheel, bag fluid, button
+  const ty=-145+28*Math.min(1,S.clamp/120);wheel.rotation.x+=(ty-wheelY)*.25;wheelY+=(ty-wheelY)*Math.min(1,fd*6);wheel.position.y=wheelY;
+  const fh=Math.max(.01,140*Math.min(1,S.realVol/S.bag));bagF.scale.y=fh;bagF.position.y=116+fh/2;
+  const pa=Math.max(0,1-(performance.now()-pressAnim)/180);btnM.position.x=28.4-1.4*pa;
+  lever.position.y=-56+(S.on?2:-2);
+  // sound rings
+  const ss=(performance.now()-sndStart)/1000;snd.forEach((o,i)=>{const k=ss-i*.18;o.visible=k>0&&k<.9;if(o.visible){o.scale.setScalar(20+60*k);o.material.opacity=.55*(1-k/.9);}});
+  rd.render(sc3,cam);
+  // tags
+  const w=stage.clientWidth,h=stage.clientHeight;
+  TAGS.forEach(([,p,m],i)=>{const vis=S.labels&&(m==='all'||(m==='sensor'&&(S.xray||S.door))||(m==='xray'&&S.xray));const el=tagEls[i];
+   if(!vis){el.style.display='none';return;}v3.set(...p).project(cam);
+   if(v3.z>1||Math.abs(v3.x)>.97||Math.abs(v3.y)>.95){el.style.display='none';return;}
+   el.style.display='flex';el.style.transform=`translate(${((v3.x+1)/2*w-3.5).toFixed(1)}px,${((1-v3.y)/2*h-9).toFixed(1)}px)`;});
+ }
+ R3={frame,goView,ring:()=>{sndStart=performance.now();}};
+}
+try{if(!window.THREE||!THREE.OrbitControls)throw 0;init3D();}catch(e){$('#nogl').style.display='grid';$('#views').style.display='none';}
+
+// ---------- audio ----------
+let ac=null;
+document.addEventListener('pointerdown',()=>{try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();}catch(e){}},{capture:true});
+function beep(n){R3&&R3.ring();if(!S.sound||!ac)return;try{const t=ac.currentTime;for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=2300;g.gain.setValueAtTime(0,t+i*.2);g.gain.linearRampToValueAtTime(.035,t+i*.2+.01);g.gain.setValueAtTime(.035,t+i*.2+.12);g.gain.linearRampToValueAtTime(0,t+i*.2+.14);o.connect(g).connect(ac.destination);o.start(t+i*.2);o.stop(t+i*.2+.16);}}catch(e){}}
+let nextA=0,nextW=0,lastAlarm=null;
+
+// ---------- UI ----------
+const chip=$('#chip'),stageEl=$('#stage');
+function syncUI(){
+ $('#clamp').value=Math.round(S.clamp);$('#oClamp').textContent=`${Math.round(S.clamp)} (≈ ${Math.round(S.clamp*60/S.df)} mL/h)`;
+ $('#tgt').value=S.target;$('#oTgt').textContent=S.target+' mL/h';$('#df').value=S.df;$('#bag').value=S.bag;
+ $('#xr').checked=S.xray;$('#door').checked=S.door;$('#lab').checked=S.labels;$('#usb').checked=S.usb;$('#snd').checked=S.sound;
+ $$('#scs .b').forEach(b=>b.classList.toggle('on',b.dataset.sc===S.scen));
+ $$('#spd [data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===S.speed));$('#pause').textContent=S.paused?'Play':'Pause';
+}
+function updateUI(){
+ const r=mRate(),fl=r?r*60/S.df:null,remain=Math.max(0,S.bag-S.infused),on=S.on&&S.t>=S.bootUntil;
+ const set=(id,v,u)=>{$(id).innerHTML=v+(u?`<small>${u}</small>`:'');};
+ set('#rRate',on&&r?r.toFixed(1):'--','drops/min');set('#rFlow',on&&fl?Math.round(fl):'--','mL/h');set('#rInf',Math.round(S.infused),'mL');$('#rLeft').textContent=on?fmtLeft(fl?remain/fl:Infinity):'--';
+ const vb=vOf(S.soc);$('#rBat').textContent=S.usb?`USB-C power, battery charging (${Math.round(S.soc*100)} %, ${vb.toFixed(2)} V). BAT_SENSE reads the USB rail, so the screen shows a plug.`:`Battery ${batPct()} %, ${vb.toFixed(2)} V on BAT_SENSE through the 100k/100k divider.`;
+ const muted=S.muteUntil>S.t;
+ chip.className='chip'+(!S.on?' off':S.alarm?' bad':S.warn?' warn':'');
+ chip.textContent=!S.on?'Off: battery empty':S.t<S.bootUntil?'Starting':S.alarm?(muted?`${S.alarm}, silenced ${Math.ceil(S.muteUntil-S.t)} s`:`Alarm: ${S.alarm}`):S.warn?`Warning: ${S.warn}`:'Monitoring';
+ stageEl.classList.toggle('alarm',!!(S.on&&S.alarm&&!muted));
+ $('#oClamp').textContent=`${Math.round(S.clamp)} (≈ ${Math.round(S.clamp*60/S.df)} mL/h)`;
+ // maths
+ const a=avgInt();
+ $('#maths').innerHTML=on&&r&&a?`<dt>Gap between drops</dt><dd><b>${a.toFixed(2)} s</b> average of the last ${S.ints.length}${S.t-S.lastDet>a*1.5?`, none for ${(S.t-S.lastDet).toFixed(1)} s`:''}</dd>
+ <dt>Drip rate</dt><dd>60 ÷ ${(60/r).toFixed(2)} s = <b>${r.toFixed(1)} drops/min</b></dd>
+ <dt>Flow</dt><dd>${r.toFixed(1)} × 60 ÷ ${S.df} drops/mL = <b>${Math.round(fl)} mL/h</b> (set ${S.target} mL/h, ${fl>S.target?'+':''}${Math.round((fl-S.target)/S.target*100)} %)</dd>
+ <dt>Infused</dt><dd>${S.drops.toLocaleString()} drops counted = <b>${Math.round(S.infused)} mL</b> of ${S.bag} mL</dd>
+ <dt>Time left</dt><dd>${Math.round(remain)} mL ÷ ${Math.round(fl)} mL/h = <b>${fmtLeft(remain/fl)}</b></dd>`:`<dt>Right now</dt><dd>${S.on?'Waiting for drops to measure the rate.':'Device is off.'}</dd>`;
+ // power
+ const p=(id,c,rev)=>{const e=$('#'+id);e.classList.toggle('on',!!c);e.classList.toggle('rev',!!rev);};
+ const run=S.on;p('pUT',S.usb);p('pTB',S.usb||run,!S.usb);p('pUD',S.usb&&run);p('pDB',S.usb&&run);p('pTQ',!S.usb&&run);p('pQB',!S.usb&&run);p('pBS',run);p('pSL',run);p('pLL',run);
+ $('#pBatT').textContent=S.usb?'charging':run?'discharging':'idle';$('#pQ1T').textContent=S.usb?'off, gate held at 5 V':'on, gate pulled low';
+ $('#pwH').textContent=S.usb?'On USB-C':'On battery';
+ $('#pwP').textContent=S.usb?'USB feeds the system through D1 (about 4.6 V on VSYS). Q1’s gate sits at 5 V, so it is off and the battery is cut off from the load: the TP4056 sees only the battery and ends the charge correctly.':S.on?'With no USB, R1 pulls Q1’s gate low. The P-MOSFET switches on and the protected battery output feeds VSYS with almost no loss. D1 blocks current flowing back into the USB connector.':'The battery fell below 3.40 V, so the firmware switched the device off before the DW01A cut-off. Plug in USB-C to start it again.';
+}
+
+// controls
+$('#clamp').addEventListener('input',e=>{setClamp(+e.target.value);S.scen='';syncUI();});
+$('#tgt').addEventListener('input',e=>{S.target=+e.target.value;S.devSince=null;if(S.alarm&&S.alarm.startsWith('RATE'))S.alarm=null;syncUI();});
+$('#df').addEventListener('change',e=>{const old=S.df;S.df=+e.target.value;setClamp(S.clamp*S.df/old);S.ints=[];S.devSince=null;S.alarm=null;syncUI();});
+$('#bag').addEventListener('change',e=>{S.bag=+e.target.value;S.realVol=S.bag*0.74;S.infused=S.bag-S.realVol;S.drops=Math.round(S.infused*S.df);S.alarm=null;syncUI();});
+$('#xr').addEventListener('change',e=>{S.xray=e.target.checked;});
+$('#door').addEventListener('change',e=>{S.door=e.target.checked;});
+$('#lab').addEventListener('change',e=>{S.labels=e.target.checked;});
+$('#usb').addEventListener('change',e=>{S.usb=e.target.checked;if(S.usb&&!S.on&&S.offMsgUntil<S.t)boot();});
+$('#snd').addEventListener('change',e=>{S.sound=e.target.checked;});
+$$('#scs .b').forEach(b=>b.addEventListener('click',()=>{stopTour();scenario(b.dataset.sc);}));
+$$('[data-try]').forEach(b=>b.addEventListener('click',()=>{stopTour();scenario(b.dataset.try);$('#sim').scrollIntoView({behavior:'smooth'});}));
+$$('#spd [data-sp]').forEach(b=>b.addEventListener('click',()=>{S.speed=+b.dataset.sp;syncUI();}));
+$('#pause').addEventListener('click',()=>{S.paused=!S.paused;syncUI();});
+$('#btn').addEventListener('click',press);
+const views=k=>{$$('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===k));R3&&R3.goView(k);
+ if(k==='sensor'){S.xray=true;S.door=true;}else if(k==='inside'){S.xray=true;S.door=false;}else{S.xray=false;S.door=false;}syncUI();};
+$$('#views button').forEach(b=>b.addEventListener('click',()=>{stopTour();views(b.dataset.v);}));
+$('#full').addEventListener('click',()=>{const el=$('#sim');try{if(document.fullscreenElement)document.exitFullscreen();else el.requestFullscreen().catch(()=>{});}catch(e){}});
+
+// ---------- guided demo ----------
+const TOUR=[
+ {v:'setup',sc:'normal',sp:1,d:9,c:'IVFlow clips onto the drip chamber, right under the IV bag. The roller clamp on the tube below sets how fast the drops fall.'},
+ {v:'device',d:8,c:'Matte pearl white body with a black glass face. The OLED shows drip rate and mL/h; one button pages through screens and silences alarms.'},
+ {v:'sensor',sp:0.5,d:11,c:'Door open, shell see-through. A green LED shines across the chamber onto four LDRs behind a 1.2 mm slit. Each falling drop casts a shadow on the slit.'},
+ {v:'sensor',sp:1,sc:'light',d:10,c:'In the signal below, every drop is a sharp dip. The room lights just came on: the slow baseline follows them, so no false drop is counted.'},
+ {v:'screen',d:9,c:'The ESP32-C3 times the gap between drops: 60 ÷ 1.8 s = 33 drops/min. With a 20 drops/mL set that is 33 × 60 ÷ 20 = 100 mL/h.'},
+ {v:'device',sc:'fast',d:14,c:'Someone opens the clamp too far. The flow runs 60 % above the set 100 mL/h, so IVFlow beeps and shows RATE HIGH.'},
+ {v:'device',sc:'kink',d:14,press:11.5,c:'Now the tube is kinked. No drop for 8 s means NO FLOW. A press of the button silences the buzzer for a minute.'},
+ {v:'inside',usb:1,d:11,c:'Inside: ESP32-C3 SuperMini on a 46 × 41.5 mm two-layer PCB, a 3.7 V Li-Po and a USB-C charger. With USB plugged in it keeps running while it charges.'},
+ {v:'device',sc:'normal',usb:0,d:7,c:'Back to normal flow. Try the scenarios on the right, or drag the model to look around.'}];
+let tour=-1,tourT=0,pressed=false;
+function enterStep(i){const s=TOUR[i];tour=i;tourT=0;pressed=false;
+ if(s.sp)S.speed=s.sp;if(s.usb!==undefined){S.usb=!!s.usb;if(S.usb&&!S.on)boot();}
+ if(s.sc)scenario(s.sc);views(s.v);$('#capn').textContent=`${i+1} / ${TOUR.length}`;$('#capt').textContent=s.c;$('#cap').classList.add('show');}
+function stopTour(){if(tour<0)return;tour=-1;$('#cap').classList.remove('show');S.speed=S.speed<1?1:S.speed;syncUI();}
+function tourTick(fd){if(tour<0||S.paused)return;tourT+=fd;const s=TOUR[tour];if(s.press&&!pressed&&tourT>=s.press){pressed=true;press();}
+ if(tourT>=s.d){if(tour+1<TOUR.length)enterStep(tour+1);else stopTour();}}
+$('#demo').addEventListener('click',()=>{S.paused=false;enterStep(0);$('#sim').scrollIntoView({behavior:'smooth'});});
+$('#capx').addEventListener('click',stopTour);
+document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,select,textarea'))return;const k=e.key.toLowerCase();
+ if(k===' '){e.preventDefault();S.paused=!S.paused;syncUI();}else if(k==='b')press();else if(k==='d'){S.paused=false;enterStep(0);}else if(k==='x'){S.xray=!S.xray;syncUI();}
+ else if('12345'.includes(k)&&k)views(['setup','device','sensor','screen','inside'][+k-1]);});
+
+// ---------- loop ----------
+let last=performance.now(),acc=0,uiT=0,oT=0;
+function loop(now){
+ const fd=Math.min(.1,(now-last)/1000);last=now;
+ if(!S.paused){acc+=fd*S.speed;let n=0;while(acc>=DT&&n<600){step(DT);acc-=DT;n++;}if(n>=600)acc=0;}
+ tourTick(fd);
+ const muted=S.muteUntil>S.t;
+ if(S.alarm!==lastAlarm){lastAlarm=S.alarm;nextA=0;}
+ if(S.on&&S.alarm&&!muted&&now>nextA){beep(3);nextA=now+2000;}
+ else if(S.on&&!S.alarm&&S.warn&&now>nextW){beep(1);nextW=now+10000;}
+ if(!S.warn)nextW=0;
+ if(R3)R3.frame(fd);
+ drawScope();
+ if((oT+=fd)>.1){oT=0;drawOled();}
+ if((uiT+=fd)>.15){uiT=0;updateUI();}
+ requestAnimationFrame(loop);
+}
+// warm up the signal buffer so the scope opens mid-use
+for(let i=0;i<1000;i++)step(DT);
+syncUI();drawOled();updateUI();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

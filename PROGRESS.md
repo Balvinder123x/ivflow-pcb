@@ -184,6 +184,19 @@ All needed parts exist **except** `Transistor_FET:DMG2305UX` → Q1 = **AO3401A*
     Checks: 0 overlaps (55 bodies), door swing 0-90 deg clear of shell and insert, insert slides
     out 40 mm without collision. Recommended: black flocking tape or foam on the channel walls.
 
+## Presentation simulation (2026-12-08)
+- `presentation/simulation/index.html`: interactive 3D simulation for the BTP final presentation
+  (no working prototype yet). Three.js r128 bundled in `vendor/`, so it runs offline.
+- Model follows enclosure v2 (54 x 146 mm, pearl white + black face, door, black insert), chamber
+  17.5 x 49.5 mm, beam 13.5 mm below the holder top, 4 LDRs behind the 18.2 x 1.2 mm slit, PCB,
+  SuperMini, Li-Po, TP4056 and buzzer placed approximately.
+- Simulated: LDR voltages (divider + LDR lag), 1 Hz baseline + threshold detection, rate from the
+  last 4 intervals, alarms (NO FLOW, RATE HIGH/LOW +-25 % for 4 s, BAG LOW/EMPTY, LOW BATTERY
+  3.60 V warning / 3.40 V shutdown), power path with/without USB. Thresholds are assumptions for
+  the future firmware.
+- Guided demo (9 steps, ~90 s), camera views, scenarios. Published as a private page:
+  https://claude.ai/artifact/HG1Qwn5SW2CdyF9TroF4qh
+
 ## Power-path / safety review (2026-11-01)
 TP4056 is only a charger; the board adds the rest:
 - Load sharing: with USB present the system runs from VBUS through D1 and Q1 is off
