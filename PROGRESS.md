@@ -194,8 +194,19 @@ All needed parts exist **except** `Transistor_FET:DMG2305UX` → Q1 = **AO3401A*
   last 4 intervals, alarms (NO FLOW, RATE HIGH/LOW +-25 % for 4 s, BAG LOW/EMPTY, LOW BATTERY
   3.60 V warning / 3.40 V shutdown), power path with/without USB. Thresholds are assumptions for
   the future firmware.
-- Guided demo (9 steps, ~90 s), camera views, scenarios. Published as a private page:
-  https://claude.ai/artifact/HG1Qwn5SW2CdyF9TroF4qh
+- Guided demo (9 steps, ~90 s), camera views, scenarios. Published page (public since
+  2026-12-08, for the poster QR code): https://claude.ai/artifact/HG1Qwn5SW2CdyF9TroF4qh
+
+## Final BTP poster (2026-12-08)
+- `presentation/poster/`: A1 landscape poster (841 × 594 mm) in the format of last year's poster.
+  `IVFlow_BTP_poster.pptx` (editable) and `IVFlow_BTP_poster.pdf` (print) are both made by
+  `build_poster.py` from one layout; text in `POSTER_TEXT_DRAFT.md`; images in `assets/`.
+- User decisions: title "…from Proof-of-Concept to a Compact, Field-Informed Device"; the upgraded
+  board (46 × 41.5 mm, −59.9 % area vs 6.8 × 7.0 cm); no load cell; air-bubble detection is a
+  concept only; servo clamp and dashboard shown as last semester's work plus next steps; hospitals
+  named; QR code to the simulation (checked: decodes to the link).
+- The PDF was rendered and checked; the PPTX passes the file validator but could not be opened in
+  PowerPoint here (no Office or LibreOffice on this PC).
 
 ## Power-path / safety review (2026-11-01)
 TP4056 is only a charger; the board adds the rest:
