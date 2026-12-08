@@ -207,6 +207,11 @@ All needed parts exist **except** `Transistor_FET:DMG2305UX` → Q1 = **AO3401A*
   named; QR code to the simulation (checked: decodes to the link).
 - The PDF was rendered and checked; the PPTX passes the file validator but could not be opened in
   PowerPoint here (no Office or LibreOffice on this PC).
+- v2 (same day, user request): field-visit infographic (sites band, 3D-design feedback, doctor's
+  accuracy advice, doctor's alarm suggestion: patient-call alarm (planned) + automatic alarms) and a
+  5-stage "design evolution" strip (PoC → CAD v1 → CAD v2 → printed prototype → final v2). Icons are
+  Segoe UI Emoji rendered to `assets/icon_*.png`. Open: QR should point to the team's own site
+  (GitHub Pages proposed: needs a push and Pages enabled), then change `SIM_URL` and rebuild.
 
 ## Power-path / safety review (2026-11-01)
 TP4056 is only a charger; the board adds the rest:

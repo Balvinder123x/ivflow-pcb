@@ -144,6 +144,112 @@ def note(c, msg, gap=BLOCK_GAP):
     col_y[c] += h + gap
 
 
+def field_visits(c):
+    """Infographic: where we went, and the three suggestions that shaped the design."""
+    section(c, "Field visits: what doctors and staff told us")
+    x0, y0 = COLX[c], col_y[c]
+
+    # --- band: where we went
+    bh = 21
+    rect(x0, y0, CW, bh, fill=NAVY, radius=2.5, name="Field visits band")
+    big = lambda s: [P(s, 42, bold=True, color=WHITE, after=0, lead=44)]
+    lab = lambda a, b: [P(a, 16, bold=True, color=WHITE, after=0), P(b, 14, color=TEAL_M, after=0)]
+    text(x0 + 5, y0, 22, big("≈5"), h=bh, valign="m")
+    text(x0 + 28, y0, 50, lab("sites visited", "hospitals and clinics, Delhi"), h=bh, valign="m")
+    rect(x0 + 82, y0 + 4, 0.5, bh - 8, fill=TEAL_M)
+    icon("doctor", x0 + 87, y0 + 3, bh - 6)
+    text(x0 + 105, y0, 92, lab("Apollo · Max · Sanjay Gandhi", "and smaller clinics"), h=bh, valign="m")
+    rect(x0 + 200, y0 + 4, 0.5, bh - 8, fill=TEAL_M)
+    text(x0 + 205, y0, 14, big("3"), h=bh, valign="m")
+    text(x0 + 219, y0, CW - 221, lab("suggestions", "that shaped the design"), h=bh, valign="m")
+    y = y0 + bh + 5
+
+    # --- two cards: 3D design, accuracy
+    pad, d, gap = 4.0, 16.0, 6.0
+    cw = (CW - gap) / 2
+    tw = cw - 2 * pad
+    cards = [("design", "Feedback on our 3D design", "nurses and ward staff",
+              "make it quick to fit, small enough for a crowded IV stand, and able to take the IV sets "
+              "already in use.",
+              "hinged door and a moulded chamber holder; one slim housing; the tubing passes through "
+              "unchanged."),
+             ("accuracy", "Doctor: accuracy comes first", "advice from a doctor",
+              "the drop count and the flow rate must be accurate, or the alarms cannot be trusted.",
+              "fixed sensor openings in a black, light-shielded insert: ≈95 % now; a written "
+              "validation protocol is next.")]
+    heard = [[P("**We heard:** " + k[3], 16, after=0)] for k in cards]
+    did = [[P("**{c:%s}We did:{/c}** %s" % (TEAL_D, k[4]), 16, after=0)] for k in cards]
+    hh = max(pars_height(p, tw) for p in heard)
+    dh = max(pars_height(p, tw - 6) for p in did) + 6
+    ch = pad + d + 3.5 + hh + 3.5 + dh + pad
+    for k, (ic, title, who, _, _) in enumerate(cards):
+        x = x0 + k * (cw + gap)
+        rect(x, y, cw, ch, fill=WHITE, line=TEAL_M, lw=1.5, radius=3, name=f"Card: {title}")
+        icon(ic, x + pad, y + pad, d)
+        text(x + pad + d + 4, y + pad, tw - d - 4, [P(title, 19, bold=True, color=NAVY, after=1),
+                                                     P(who, 14, color=MUTED, after=0)], h=d, valign="m")
+        text(x + pad, y + pad + d + 3.5, tw, heard[k])
+        yd = y + pad + d + 3.5 + hh + 3.5
+        rect(x + pad, yd, tw, dh, fill=TEAL_L, radius=2)
+        text(x + pad + 3, yd + 3, tw - 6, did[k])
+    y += ch + 5
+
+    # --- alarm card, full width, two triggers
+    rect(x0, y, CW, 10, fill=TEAL_L, radius=3, name="Card: alarm system")   # height patched below
+    card = E[-1]
+    icon("alarm", x0 + pad, y + pad, d)
+    text(x0 + pad + d + 4, y + pad, CW - 2 * pad - d - 4, [
+        P("Doctor: build in an alarm system with two triggers", 19, bold=True, color=NAVY, after=1),
+        P("so that neither the patient nor the drip is left unattended", 14, color=MUTED, after=0)], h=d,
+        valign="m")
+    yp = y + pad + d + 4
+    sw = (CW - 2 * pad - 5) / 2
+    ip, sd = 3.5, 11.0
+    stw = sw - 2 * ip
+    # left: patient call
+    lt = [P("A patient who feels discomfort (pain or swelling at the needle, a tight line) presses a call "
+            "button: the buzzer sounds and the screen shows the call, so a nurse comes.", 15.5, after=0)]
+    tag_l = [P("Planned · the board already has a button input", 14, italic=True, color=AMBER, after=0)]
+    lh = sd + 3 + pars_height(lt, stw) + 3 + pars_height(tag_l, stw - 6) + 4
+    # right: automatic alarms
+    chips = [("empty", "Bottle empty"), ("stop", "Flow stopped"), ("rate", "Wrong drip rate"),
+             ("battery", "Low battery")]
+    chh, chg = 10.0, 3.0
+    chw = (stw - chg) / 2
+    tag_r = [P("Buzzer + screen alert · all four run in our simulation", 14, italic=True, color=TEAL_D, after=0)]
+    rh = sd + 3 + 2 * chh + chg + 3 + pars_height(tag_r, stw - 6) + 4
+    ph = max(lh, rh) + 2 * ip
+    for k, (ic, title) in enumerate([("patient", "Patient-call alarm"), ("auto", "Automatic alarms")]):
+        x = x0 + pad + k * (sw + 5)
+        rect(x, yp, sw, ph, fill=WHITE, line=TEAL_M, lw=1, radius=2.5, name=f"Panel: {title}")
+        icon(ic, x + ip, yp + ip, sd)
+        text(x + ip + sd + 3, yp + ip, stw - sd - 3, [P(title, 17.5, bold=True, color=NAVY, after=0)], h=sd,
+             valign="m")
+    # left content
+    x = x0 + pad
+    yy = yp + ip + sd + 3
+    yy += text(x + ip, yy, stw, lt) + 2
+    th = pars_height(tag_l, stw - 6) + 3
+    rect(x + ip, yy, stw, th, fill=AMBER_L, radius=th / 2)
+    text(x + ip + 3, yy + 1.5, stw - 6, tag_l)
+    # right content
+    x = x0 + pad + sw + 5
+    yy = yp + ip + sd + 3
+    for k, (ic, s) in enumerate(chips):
+        cx = x + ip + (k % 2) * (chw + chg)
+        cy = yy + (k // 2) * (chh + chg)
+        rect(cx, cy, chw, chh, fill=TEAL_L, radius=chh / 2)
+        icon(ic, cx + 2, cy + 1.5, chh - 3, bare=True)
+        text(cx + chh + 1, cy, chw - chh - 2, [P(s, 15, bold=True, color=BODY, after=0)], h=chh, valign="m")
+    yy += 2 * chh + chg + 3
+    th = pars_height(tag_r, stw - 6) + 3
+    text(x + ip + 1, yy + 1.5, stw - 6, tag_r)
+    card["h"] = (yp + ph + pad) - y
+    col_y[c] = y + card["h"] + 4
+    note(c, "Informal visits, no recorded survey; a structured usability study with nurses is planned.")
+
+
+
 def build():
     # ---------------- header
     rect(0, 0, W, 70, fill=TEAL_L, name="Header background")
@@ -180,37 +286,19 @@ def build():
     col_y[c] += qh + BLOCK_GAP
 
     section(c, "Where we started: previous semester")
+    half = (CW - 8) / 2
     y0 = col_y[c]
-    pw, ph = image(os.path.join(A, "photo_old_prototype.jpg"), COLX[c], y0, w=46, border=LINE,
-                   name="Photo: previous prototype")
-    text(COLX[c], y0 + ph + 1.5, 46, [P("Previous prototype", 15, color=MUTED, after=0, align="c")])
-    tx = 52
-    h = flow(c, [
-        P("LED–LDR drop counting → drops/min and mL/h", bullet=True, after=4),
-        P("Servo pinch clamp with closed-loop correction", bullet=True, after=4),
-        P("Load cell for the fluid level; alerts for an empty bottle and abnormal flow", bullet=True, after=4),
-        P("20×4 LCD and a Wi-Fi web dashboard", bullet=True, after=11),
-        P("**What held it back:** two boxes joined by loose wires, a 6.8\u00a0×\u00a07.0\u00a0cm board, sensor "
-          "alignment that depended on how the clip was fitted, a lab-experiment look, and no input from "
-          "users yet.", after=0),
-    ], x_off=tx, gap=0)
-    col_y[c] = y0 + max(h, ph + 8) + BLOCK_GAP
+    h1 = text(COLX[c], y0, half, [
+        P("LED–LDR drop counting → mL/h", 18, bullet=True, after=2),
+        P("Servo pinch clamp, closed loop", 18, bullet=True, after=2),
+        P("Load cell; empty-bottle and flow alerts", 18, bullet=True, after=2),
+        P("20×4 LCD + Wi-Fi web dashboard", 18, bullet=True, after=0)])
+    h2 = text(COLX[c] + half + 8, y0, half, [
+        P("**What held it back:** two boxes and loose wires, a 6.8 × 7.0 cm board, sensor "
+          "alignment that depended on the clip, and no input from users yet.", 18, after=0)])
+    col_y[c] = y0 + max(h1, h2) + BLOCK_GAP
 
-    section(c, "Field exploration")
-    flow(c, [P("We visited **about five hospitals and clinics in Delhi**, including Apollo Hospital, Max "
-               "Hospital and Sanjay Gandhi Hospital, watched how IV sets are used and spoke informally "
-               "with staff.", after=0)], gap=5)
-    T = lambda s, **k: [P(s, 17, after=0, **k)]
-    hd = lambda s: [P(s, 17, bold=True, color=WHITE, after=0)]
-    rows = [[hd("What we heard"), hd("What we changed")],
-            [T("Must be quick to fit and remove"), T("Hinged door; the chamber drops into a moulded holder")],
-            [T("Must fit IV sets already in use"), T("Tubing passes through top and bottom slots unchanged")],
-            [T("Must be small on a crowded stand"), T("One housing; PCB area −59.9\u00a0%")],
-            [T("Counts must be trustworthy"), T("Fixed sensor openings in a dark insert")],
-            [T("Alerts must be noticed"), T("Buzzer alarms and a grille in the housing (to be tested with users)")]]
-    col_y[c] += table(COLX[c], col_y[c], [105, CW - 105], rows, name="Table: field themes") + 4
-    note(c, "Informal visits without a recorded survey: the themes guided the design, and a structured "
-            "usability study is planned.")
+    field_visits(c)
 
     section(c, "Interactive 3D simulation")
     y0 = col_y[c]
@@ -230,21 +318,48 @@ def build():
 
     # ================= column 2
     c = 1
-    section(c, "Enclosure redesign")
-    iw = (CW - 2 * 5) / 3
+    section(c, "Design evolution: from two boxes to one device")
+    stages = [("evo1_poc.jpg", "Proof of concept", "two boxes, loose wires"),
+              ("evo2_cad_v1.jpg", "CAD v1", "one box; no access to fit the sensors"),
+              ("evo3_cad_v2.jpg", "CAD v2", "rounded slim body, smoked face"),
+              ("evo4_printed.jpg", "Printed prototype", "hinged door, black sensor insert"),
+              ("evo5_final.jpg", "Final design", "pearl white, black acrylic face, OLED")]
+    hs = [48, 55, 62, 69, 76]
+    ws = [h * 0.72 for h in hs]
+    eg = (CW - sum(ws)) / (len(ws) - 1)
     y0 = col_y[c]
-    caps = ["Printed housing", "Door open: black insert", "Final design v2 (3D render)"]
-    for k, f in enumerate(["photo_housing.jpg", "photo_door_open.jpg", "render_v2.jpg"]):
-        _, ih = image(os.path.join(A, f), COLX[c] + k * (iw + 5), y0, w=iw, border=LINE, name=f"Image: {caps[k]}")
-        text(COLX[c] + k * (iw + 5), y0 + ih + 1.5, iw, [P(caps[k], 15, color=MUTED, after=0, align="c")])
-    col_y[c] = y0 + ih + 9
+    ground = y0 + hs[-1]
+    x = COLX[c]
+    xs = []
+    for k, (f, t, s) in enumerate(stages):
+        image(os.path.join(A, f), x, ground - hs[k], w=ws[k], border=LINE, name=f"Design stage {k + 1}: {t}")
+        xs.append(x)
+        x += ws[k] + eg
+    for k in range(len(stages) - 1):
+        ya = ground - hs[k] / 2
+        arrow(xs[k] + ws[k] + 1.5, ya, xs[k + 1] - 1.8, ya, color=TEAL, lw=3)
+    rect(COLX[c], ground + 1.5, CW, 1.6, fill=NAVY, name="Ground line")
+    yc = ground + 5
+    capw = ws[0] + eg - 2
+    for k, (f, t, s) in enumerate(stages):
+        cx = xs[k] + ws[k] / 2
+        bw = max(capw, ws[k])
+        r = 3.3
+        rect(cx - r, yc, 2 * r, 2 * r, fill=TEAL, radius=r)
+        text(cx - r, yc, 2 * r, [P(str(k + 1), 13, bold=True, color=WHITE, align="c", after=0)], h=2 * r,
+             valign="m")
+        tx_ = min(max(cx - bw / 2, COLX[c]), COLX[c] + CW - bw)
+        text(tx_, yc + 2 * r + 1.5, bw, [P(t, 15, bold=True, color=NAVY, align="c", after=0.5),
+                                                  P(s, 13.5, color=MUTED, align="c", after=0)])
+    caph = max(pars_height([P(t, 15, after=0.5), P(s, 13.5, after=0)], capw) for _, t, s in stages)
+    text(COLX[c], y0, 120, [P("previous semester  →  this semester", 14, italic=True, color=MUTED, after=0)])
+    col_y[c] = yc + 2 * 3.3 + 1.5 + caph + 5
     flow(c, [
-        P("**Two boxes and loose wires → one rounded 3D-printed housing.**", bullet=True, after=4),
         P("The IV line enters through a U-notch at the top; a hinged door with a snap latch closes over it.",
-          bullet=True, after=4),
+          18, bullet=True, after=3),
         P("A **black printed insert** holds the drip chamber between the LED and LDR openings: the same beam "
-          "path every time, and less room light.", bullet=True, after=4),
-        P("**Fitting takes 3 steps:** open the door, seat the chamber, close the door.", bullet=True, after=0),
+          "path every time, and less room light.", 18, bullet=True, after=3),
+        P("**Fitting takes 3 steps:** open the door, seat the chamber, close the door.", 18, bullet=True, after=0),
     ], gap=BLOCK_GAP)
 
     section(c, "Upgraded PCB")
@@ -286,7 +401,7 @@ def build():
     def box(x, y, w, h, label, size=16, fill=WHITE, line=TEAL, dash=False, bold=False, color=BODY):
         rect(x, y, w, h, fill=fill, line=line, lw=1.5, radius=2, dash=dash)
         text(x + 2.5, y, w - 5, [P(label, size, after=0, align="c", bold=bold, color=color)], h=h, valign="m")
-    ih_ = 21
+    ih_ = 25
     ins = [("4-LDR drop sensor + green LED", TEAL_L, TEAL), ("Button", TEAL_L, TEAL),
            ("Battery level sensing", TEAL_L, TEAL), ("Li-Po + USB-C charging", "F3F5F7", NEUT)]
     outs = [("OLED screen", False), ("Buzzer alarms", False), ("Servo pinch clamp", True), ("Wi-Fi dashboard", True)]
@@ -370,6 +485,36 @@ def build():
         "[3] “Opto-Electronic System for IV Drip Monitoring,” ScienceDirect.",
         "[4] “Flow Rate Measurement of Gravity Infusion System,” SCIRP JBiSE, 2024.",
         "[5] IEC 62366-1 (usability) and ISO 14971 (risk management) for medical devices."]], gap=0)
+
+
+# ---------------------------------------------------------------- icons (Segoe UI Emoji, colour)
+ICONS = {"design": "📐", "accuracy": "🎯", "alarm": "🔔", "patient": "🙋", "auto": "⚠", "doctor": "🩺",
+         "hospital": "🏥", "empty": "💧", "stop": "🚫", "rate": "📈", "battery": "🪫"}
+
+
+def make_icons():
+    """Writes assets/icon_<name>.png: the emoji on a light teal disc, and icon_<name>_bare.png without it."""
+    f = ImageFont.truetype("C:/Windows/Fonts/seguiemj.ttf", 200)
+    for name, ch in ICONS.items():
+        for disc in (True, False):
+            n = 400
+            im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+            d = ImageDraw.Draw(im)
+            if disc:
+                d.ellipse([4, 4, n - 5, n - 5], fill="#" + WHITE, outline="#" + TEAL_M, width=14)
+            l, t, r, b = d.textbbox((0, 0), ch, font=f, embedded_color=True)
+            s = 0.62 if disc else 0.92
+            g = Image.new("RGBA", (r - l + 20, b - t + 20), (0, 0, 0, 0))
+            ImageDraw.Draw(g).text((10 - l, 10 - t), ch, font=f, embedded_color=True)
+            k = s * n / max(g.size)
+            g = g.resize((round(g.width * k), round(g.height * k)), Image.LANCZOS)
+            im.alpha_composite(g, ((n - g.width) // 2, (n - g.height) // 2))
+            im = im.resize((200, 200), Image.LANCZOS)
+            im.save(os.path.join(A, f"icon_{name}{'' if disc else '_bare'}.png"))
+
+
+def icon(name, x, y, d, bare=False):
+    image(os.path.join(A, f"icon_{name}{'_bare' if bare else ''}.png"), x, y, w=d, name=f"Icon: {name}")
 
 
 # ---------------------------------------------------------------- QR code
@@ -652,6 +797,7 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 if __name__ == "__main__":
     make_qr(os.path.join(A, "qr_simulation.png"))
+    make_icons()
     build()
     for k, y in enumerate(col_y):
         print(f"column {k + 1} ends at {y:.1f} mm (limit {BOTTOM})")
